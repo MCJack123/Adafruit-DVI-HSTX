@@ -442,7 +442,7 @@ DVHSTX::~DVHSTX()
         dma_channel_unclaim(i);
 }
 
-bool DVHSTX::init(uint16_t width, uint16_t height, Mode mode_, bool double_buffered, const DVHSTXPinout &pinout)
+bool DVHSTX::init(uint16_t width, uint16_t height, Mode mode_, bool double_buffered, const DVHSTXPinout &pinout, uint8_t * user_buffer)
 {
     if (inited) reset();
 
@@ -667,22 +667,30 @@ bool DVHSTX::init(uint16_t width, uint16_t height, Mode mode_, bool double_buffe
         const size_t frame_bytes = mode == MODE_PALETTE1
             ? (size_t)(frame_width / 8) * frame_height
             : (size_t)frame_width * frame_height * frame_bytes_per_pixel;
+        if (user_buffer) {
+            if (double_buffered) {
+                dvhstx_debug("Cannot use double buffering with user-provided buffer\n");
+                return false;
+            }
+            frame_buffer_display = frame_buffer_back = user_buffer;
+        } else {
 #ifdef MICROPY_BUILD_TYPE
-        if (frame_bytes > sizeof(frame_buffer_a)) {
-            panic("Frame buffer too large");
-        }
+            if (frame_bytes > sizeof(frame_buffer_a)) {
+                panic("Frame buffer too large");
+            }
 
-        frame_buffer_display = frame_buffer_a;
-        frame_buffer_back = double_buffered ? frame_buffer_b : frame_buffer_a;
+            frame_buffer_display = frame_buffer_a;
+            frame_buffer_back = double_buffered ? frame_buffer_b : frame_buffer_a;
 #else
-        frame_buffer_display = (uint8_t*)malloc(frame_bytes);
-        frame_buffer_back = double_buffered ? (uint8_t*)malloc(frame_bytes) : frame_buffer_display;
-        if (!frame_buffer_display || !frame_buffer_back) {
-            dvhstx_debug("Not enough RAM for the frame buffer\n");
-            free_buffers();
-            return false;
-        }
+            frame_buffer_display = (uint8_t*)malloc(frame_bytes);
+            frame_buffer_back = double_buffered ? (uint8_t*)malloc(frame_bytes) : frame_buffer_display;
+            if (!frame_buffer_display || !frame_buffer_back) {
+                dvhstx_debug("Not enough RAM for the frame buffer\n");
+                free_buffers();
+                return false;
+            }
 #endif
+        }
         memset(frame_buffer_display, 0, frame_bytes);
         memset(frame_buffer_back, 0, frame_bytes);
     }

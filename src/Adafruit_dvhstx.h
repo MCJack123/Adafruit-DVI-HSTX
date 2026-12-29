@@ -193,9 +193,10 @@ public:
   */
   /**************************************************************************/
   DVHSTX16(DVHSTXPinout pinout, DVHSTXResolution res,
-           bool double_buffered = false)
+           bool double_buffered = false, uint16_t * buffer = NULL)
       : GFXcanvas16(dvhstx_width(res), dvhstx_height(res), false),
-        pinout(pinout), res{res}, double_buffered{double_buffered} {}
+        pinout(pinout), res{res}, double_buffered{double_buffered}
+    { this->buffer = buffer; }
   ~DVHSTX16() { end(); }
 
   /**************************************************************************/
@@ -210,7 +211,7 @@ public:
     _audio_frame = 0;
     bool result =
         hstx.init(dvhstx_width(res), dvhstx_height(res),
-                  pimoroni::DVHSTX::MODE_RGB565, double_buffered, pinout);
+                  pimoroni::DVHSTX::MODE_RGB565, double_buffered, pinout, (uint8_t*)buffer);
     _audio_running = result && _audio_rate;
     if (!result)
       return false;
